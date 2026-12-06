@@ -14,6 +14,7 @@ import {
   type Node,
   type Edge,
 } from "@xyflow/react";
+import { Minus, Plus } from "lucide-react";
 
 import "@xyflow/react/dist/style.css";
 import "./App.css";
@@ -45,6 +46,12 @@ interface GraphData {
   };
 }
 
+interface DatasetOption {
+  id: string;
+  label: string;
+  file: string;
+}
+
 interface QueryResult {
   fields?: string[];
   rows?: Record<string, unknown>[];
@@ -55,7 +62,27 @@ interface QueryResult {
   [key: string]: unknown;
 }
 
+interface AgentResponse {
+  answer: string;
+  provider: string;
+  query: string;
+}
+
+interface GraphCreationResponse {
+  dataset: DatasetOption;
+  datasets: DatasetOption[];
+  query: string;
+  summary: {
+    total_nodes: number;
+    total_edges: number;
+  };
+}
+
 const EXAMPLE_QUERIES = [
+  {
+    label: "Node labels",
+    query: "MATCH (n) RETURN labels(n) AS labels, keys(n) AS properties LIMIT 25",
+  },
   {
     label: "All nodes",
     query: "MATCH (n) RETURN n LIMIT 25",
@@ -90,6 +117,33 @@ function formatValue(value: unknown): string {
   return String(value);
 }
 
+function nodeColor(type: string): string {
+  const colors: Record<string, string> = {
+    project: "#6366f1",
+    file: "#0891b2",
+    class: "#d97706",
+    function: "#16a34a",
+  };
+
+  return colors[type] ?? "#0e7490";
+}
+
+function rememberDataset(datasetId: string): void {
+  try {
+    window.localStorage.setItem("repograph.activeDataset", datasetId);
+  } catch {
+    return;
+  }
+}
+
+function getRememberedDataset(): string | null {
+  try {
+    return window.localStorage.getItem("repograph.activeDataset");
+  } catch {
+    return null;
+  }
+}
+
 function App() {
   const [nodes, setNodes] = useState<Node[]>([]);
   const [edges, setEdges] = useState<Edge[]>([]);
@@ -101,6 +155,8 @@ function App() {
 
   const [graphLoading, setGraphLoading] = useState(true);
   const [graphError, setGraphError] = useState("");
+  const [datasets, setDatasets] = useState<DatasetOption[]>([]);
+  const [selectedDataset, setSelectedDataset] = useState("");
 
   const [query, setQuery] = useState(
     "MATCH (n) RETURN n LIMIT 25",
@@ -110,6 +166,26 @@ function App() {
   const [queryError, setQueryError] = useState("");
   const [queryResult, setQueryResult] =
     useState<QueryResult | null>(null);
+
+  const [agentProviders, setAgentProviders] = useState<string[]>([]);
+  const [agentProvider, setAgentProvider] = useState("openai");
+  const [agentQuestion, setAgentQuestion] = useState("");
+  const [agentLoading, setAgentLoading] = useState(false);
+  const [agentError, setAgentError] = useState("");
+  const [agentResponse, setAgentResponse] =
+    useState<AgentResponse | null>(null);
+
+  const [createGraphOpen, setCreateGraphOpen] = useState(false);
+  const [createGraphName, setCreateGraphName] = useState("New graph");
+  const [createGraphMode, setCreateGraphMode] = useState<"cypher" | "prompt">("prompt");
+  const [createGraphQuery, setCreateGraphQuery] = useState("");
+  const [createGraphPrompt, setCreateGraphPrompt] = useState("");
+  const [createGraphLoading, setCreateGraphLoading] = useState(false);
+  const [createGraphError, setCreateGraphError] = useState("");
+  const [createdGraph, setCreatedGraph] =
+    useState<GraphCreationResponse | null>(null);
+  const [removeGraphLoading, setRemoveGraphLoading] = useState(false);
+  const [datasetActionError, setDatasetActionError] = useState("");
 
   const [activeTab, setActiveTab] = useState<"table" | "json">(
     "table",
@@ -132,13 +208,79 @@ function App() {
     return [];
   }, [queryResult, resultRows]);
 
-  // Load the repository graph from FastAPI.
+  const selectedDatasetLabel =
+    datasets.find((dataset) => dataset.id === selectedDataset)?.label ?? "";
+  const activeDataset = datasets.find(
+    (dataset) => dataset.id === selectedDataset,
+  );
+  const canRemoveGraph =
+    Boolean(activeDataset) && activeDataset?.file !== "repograph_store.rl";
+  const graphNodeTypes = useMemo(
+    () => [...new Set(nodes.map((node) => String(node.data.type ?? "node")))],
+    [nodes],
+  );
+
   useEffect(() => {
     let cancelled = false;
 
-    async function loadGraph() {
+    async function loadDatasets() {
       try {
-        const response = await fetch(`${API_URL}/api/graph`);
+        const response = await fetch(`${API_URL}/api/datasets`);
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error("Could not retrieve graph datasets.");
+        }
+
+        const available: DatasetOption[] = data.datasets ?? [];
+        if (available.length === 0) {
+          throw new Error("No graph datasets are available.");
+        }
+
+        if (!cancelled) {
+          const savedDataset = getRememberedDataset();
+          const activeDataset = available.some(
+            (dataset) => dataset.id === savedDataset,
+          )
+            ? savedDataset!
+            : data.default ?? available[0].id;
+          setDatasets(available);
+          setSelectedDataset(activeDataset);
+          rememberDataset(activeDataset);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setGraphError(
+            error instanceof Error
+              ? error.message
+              : "Could not load graph datasets.",
+          );
+          setGraphLoading(false);
+        }
+      }
+    }
+
+    void loadDatasets();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Load the selected graph from FastAPI.
+  useEffect(() => {
+    if (!selectedDataset) return;
+
+    let cancelled = false;
+
+    async function loadGraph() {
+      setGraphLoading(true);
+      setGraphError("");
+
+      try {
+        const response = await fetch(
+          `${API_URL}/api/graph?dataset=${encodeURIComponent(selectedDataset)}`,
+        );
 
         if (!response.ok) {
           throw new Error("Could not retrieve graph data.");
@@ -157,20 +299,14 @@ function App() {
             },
             data: {
               label: `${node.type.toUpperCase()}\n${node.label}`,
+              type: node.type.toLowerCase(),
             },
             style: {
               width: 190,
               padding: 12,
               borderRadius: 10,
               border: "1px solid #475569",
-              background:
-                node.type === "project"
-                  ? "#312e81"
-                  : node.type === "file"
-                    ? "#164e63"
-                    : node.type === "class"
-                      ? "#713f12"
-                      : "#14532d",
+              background: nodeColor(node.type.toLowerCase()),
               color: "#f8fafc",
               fontSize: 13,
               whiteSpace: "pre-line",
@@ -220,6 +356,35 @@ function App() {
     return () => {
       cancelled = true;
     };
+  }, [selectedDataset]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadAgentProviders() {
+      try {
+        const response = await fetch(`${API_URL}/api/agent/providers`);
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error("Could not load AI provider settings.");
+        }
+
+        if (!cancelled) {
+          const providers: string[] = data.providers ?? [];
+          setAgentProviders(providers);
+          if (data.default) setAgentProvider(data.default);
+        }
+      } catch {
+        if (!cancelled) setAgentProviders([]);
+      }
+    }
+
+    void loadAgentProviders();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Execute Cypher through the FastAPI backend.
@@ -228,6 +393,11 @@ function App() {
 
     if (!trimmedQuery) {
       setQueryError("Enter a Cypher query first.");
+      return;
+    }
+
+    if (!selectedDataset) {
+      setQueryError("Choose a dataset first.");
       return;
     }
 
@@ -245,6 +415,7 @@ function App() {
           query: trimmedQuery,
           parameters: {},
           max_rows: 100,
+          dataset: selectedDataset,
         }),
       });
 
@@ -270,6 +441,163 @@ function App() {
       );
     } finally {
       setQueryLoading(false);
+    }
+  }
+
+  async function askAgent() {
+    const trimmedQuestion = agentQuestion.trim();
+
+    if (!trimmedQuestion) {
+      setAgentError("Enter a question about this graph.");
+      return;
+    }
+
+    if (!selectedDataset) {
+      setAgentError("Choose a dataset first.");
+      return;
+    }
+
+    setAgentLoading(true);
+    setAgentError("");
+    setAgentResponse(null);
+
+    try {
+      const response = await fetch(`${API_URL}/api/agent/ask`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          question: trimmedQuestion,
+          provider: agentProvider,
+          dataset: selectedDataset,
+        }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : "The AI request failed.",
+        );
+      }
+
+      setAgentResponse(data as AgentResponse);
+    } catch (error) {
+      setAgentError(
+        error instanceof Error ? error.message : "The AI request failed.",
+      );
+    } finally {
+      setAgentLoading(false);
+    }
+  }
+
+  async function createGraph(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmedName = createGraphName.trim();
+    const trimmedQuery = createGraphQuery.trim();
+    const trimmedPrompt = createGraphPrompt.trim();
+    const hasInput = createGraphMode === "cypher"
+      ? Boolean(trimmedQuery)
+      : Boolean(trimmedPrompt);
+
+    if (!trimmedName || !hasInput) {
+      setCreateGraphError(
+        createGraphMode === "cypher"
+          ? "Enter a graph name and Cypher CREATE statement."
+          : "Enter a name and describe the graph to create.",
+      );
+      return;
+    }
+
+    setCreateGraphLoading(true);
+    setCreateGraphError("");
+    setCreatedGraph(null);
+
+    try {
+      const response = await fetch(`${API_URL}/api/datasets/create`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          mode: createGraphMode,
+          query: createGraphMode === "cypher" ? trimmedQuery : undefined,
+          prompt: createGraphMode === "prompt" ? trimmedPrompt : undefined,
+        }),
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : "Graph creation failed.",
+        );
+      }
+
+      const result = data as GraphCreationResponse;
+      setDatasets(result.datasets);
+      setSelectedDataset(result.dataset.id);
+      rememberDataset(result.dataset.id);
+      setQueryResult(null);
+      setQueryError("");
+      setAgentResponse(null);
+      setAgentError("");
+      setActiveTab("table");
+      setCreatedGraph(result);
+    } catch (error) {
+      setCreateGraphError(
+        error instanceof Error ? error.message : "Graph creation failed.",
+      );
+    } finally {
+      setCreateGraphLoading(false);
+    }
+  }
+
+  async function removeGraph() {
+    const dataset = datasets.find((item) => item.id === selectedDataset);
+    if (!dataset || dataset.file === "repograph_store.rl") {
+      setDatasetActionError("The default graph cannot be removed.");
+      return;
+    }
+
+    if (!window.confirm(`Remove "${dataset.label}"? This permanently deletes the graph.`)) {
+      return;
+    }
+
+    setRemoveGraphLoading(true);
+    setDatasetActionError("");
+
+    try {
+      const response = await fetch(
+        `${API_URL}/api/datasets/${encodeURIComponent(dataset.id)}`,
+        { method: "DELETE" },
+      );
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          typeof data.detail === "string"
+            ? data.detail
+            : "Graph removal failed.",
+        );
+      }
+
+      const available: DatasetOption[] = data.datasets ?? [];
+      const nextDataset = data.default ?? available[0]?.id ?? "";
+      setDatasets(available);
+      setSelectedDataset(nextDataset);
+      if (nextDataset) rememberDataset(nextDataset);
+      setCreatedGraph(null);
+      setQueryResult(null);
+      setQueryError("");
+      setAgentResponse(null);
+      setAgentError("");
+    } catch (error) {
+      setDatasetActionError(
+        error instanceof Error ? error.message : "Graph removal failed.",
+      );
+    } finally {
+      setRemoveGraphLoading(false);
     }
   }
 
@@ -328,33 +656,190 @@ function App() {
         <div className="section-heading">
           <div>
             <span className="section-eyebrow">EXPLORER</span>
-            <h2>Repository graph</h2>
+            <h2>Graph explorer</h2>
             <p>
-              Explore files, functions, classes, and dependencies.
+              Explore connected nodes and relationships in the selected dataset.
             </p>
           </div>
 
-          <div className="graph-legend">
-            <span>
-              <i className="legend-project" /> Project
-            </span>
-            <span>
-              <i className="legend-file" /> File
-            </span>
-            <span>
-              <i className="legend-class" /> Class
-            </span>
-            <span>
-              <i className="legend-function" /> Function
-            </span>
+          <div className="graph-heading-tools">
+            <div className="dataset-actions">
+              <label className="dataset-picker">
+                Dataset
+                <select
+                  value={selectedDataset}
+                  onChange={(event) => {
+                    setSelectedDataset(event.target.value);
+                    rememberDataset(event.target.value);
+                    setDatasetActionError("");
+                    setQueryResult(null);
+                    setQueryError("");
+                    setAgentResponse(null);
+                    setAgentError("");
+                  }}
+                  disabled={datasets.length < 2 || graphLoading || queryLoading || agentLoading || createGraphLoading || removeGraphLoading}
+                  aria-label="Select graph dataset"
+                >
+                  {datasets.map((dataset) => (
+                    <option key={dataset.id} value={dataset.id}>
+                      {dataset.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <button
+                className="graph-action-button create-graph-toggle"
+                onClick={() => {
+                  setCreateGraphOpen((open) => !open);
+                  setCreateGraphError("");
+                }}
+                title="Create graph"
+                aria-label="Create graph"
+                aria-expanded={createGraphOpen}
+                aria-controls="create-graph-panel"
+                type="button"
+                disabled={createGraphLoading || removeGraphLoading}
+              >
+                <Plus size={18} aria-hidden="true" />
+              </button>
+              <button
+                className="graph-action-button remove-graph-toggle"
+                onClick={() => void removeGraph()}
+                title="Remove graph"
+                aria-label="Remove graph"
+                aria-disabled={!canRemoveGraph}
+                type="button"
+                disabled={removeGraphLoading || graphLoading || queryLoading || agentLoading || createGraphLoading}
+              >
+                <Minus size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            {datasetActionError && (
+              <p className="dataset-action-error" role="alert">
+                {datasetActionError}
+              </p>
+            )}
+
+            <div className="graph-legend">
+              {graphNodeTypes.slice(0, 5).map((type) => (
+                <span key={type}>
+                  <i style={{ background: nodeColor(type) }} /> {type}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
+
+        {createGraphOpen && (
+          <section
+            className="create-graph-panel"
+            id="create-graph-panel"
+            aria-label="Create graph"
+          >
+            <form className="create-graph-form" onSubmit={createGraph}>
+              <div className="create-graph-mode" role="group" aria-label="Graph creation mode">
+                <button
+                  className={createGraphMode === "cypher" ? "active" : ""}
+                  onClick={() => {
+                    setCreateGraphMode("cypher");
+                    setCreateGraphError("");
+                  }}
+                  aria-pressed={createGraphMode === "cypher"}
+                  type="button"
+                >
+                  Cypher
+                </button>
+                <button
+                  className={createGraphMode === "prompt" ? "active" : ""}
+                  onClick={() => {
+                    setCreateGraphMode("prompt");
+                    setCreateGraphError("");
+                  }}
+                  aria-pressed={createGraphMode === "prompt"}
+                  type="button"
+                >
+                  Describe
+                </button>
+              </div>
+              <label>
+                Graph name
+                <input
+                  value={createGraphName}
+                  onChange={(event) => setCreateGraphName(event.target.value)}
+                  maxLength={80}
+                  placeholder="Project knowledge"
+                />
+              </label>
+              <label>
+                {createGraphMode === "cypher" ? "Cypher CREATE statement" : "Describe the graph"}
+                <textarea
+                  value={createGraphMode === "cypher" ? createGraphQuery : createGraphPrompt}
+                  onChange={(event) => {
+                    if (createGraphMode === "cypher") {
+                      setCreateGraphQuery(event.target.value);
+                    } else {
+                      setCreateGraphPrompt(event.target.value);
+                    }
+                  }}
+                  maxLength={createGraphMode === "cypher" ? 20000 : 2000}
+                  spellCheck={createGraphMode !== "cypher"}
+                  rows={4}
+                  placeholder={createGraphMode === "cypher"
+                    ? "CREATE (ada:Person {name: 'Ada'}), (grace:Person {name: 'Grace'}), (ada)-[:KNOWS]->(grace)"
+                    : "A small graph of teams, projects, and the people who work on them"}
+                />
+              </label>
+              <div className="create-graph-footer">
+                <button
+                  className="run-button"
+                  disabled={
+                    createGraphLoading ||
+                    !(createGraphMode === "cypher"
+                      ? createGraphQuery.trim()
+                      : createGraphPrompt.trim())
+                  }
+                  type="submit"
+                >
+                  {createGraphLoading ? (
+                    <>
+                      <span className="button-spinner" />
+                      Creating...
+                    </>
+                  ) : (
+                    "Create and activate"
+                  )}
+                </button>
+              </div>
+            </form>
+
+            {createGraphError && (
+              <div className="query-error agent-error" role="alert">
+                <strong>Graph creation failed</strong>
+                <span>{createGraphError}</span>
+              </div>
+            )}
+
+            {createdGraph && (
+              <div className="create-graph-result" aria-live="polite">
+                <p>
+                  {createdGraph.dataset.label} is active · data/{createdGraph.dataset.file} · {createdGraph.summary.total_nodes} nodes · {createdGraph.summary.total_edges} relationships
+                </p>
+                <details>
+                  <summary>Cypher used</summary>
+                  <pre>{createdGraph.query}</pre>
+                </details>
+              </div>
+            )}
+          </section>
+        )}
 
         {/* Interactive repository graph */}
         <section className="graph-container">
           {graphLoading && (
             <div className="graph-message">
-              Loading repository graph...
+              Loading graph dataset...
             </div>
           )}
 
@@ -366,7 +851,7 @@ function App() {
 
           {!graphLoading && !graphError && nodes.length === 0 && (
             <div className="graph-message">
-              No graph data yet. Scan a repository to get started.
+              No graph data in this dataset.
             </div>
           )}
 
@@ -385,13 +870,7 @@ function App() {
 
               <MiniMap
                 nodeColor={(node) => {
-                  const label = String(node.data.label);
-
-                  if (label.startsWith("PROJECT")) return "#6366f1";
-                  if (label.startsWith("FILE")) return "#0891b2";
-                  if (label.startsWith("CLASS")) return "#d97706";
-
-                  return "#16a34a";
+                    return nodeColor(String(node.data.type ?? "node"));
                 }}
                 maskColor="rgba(2, 6, 23, 0.7)"
               />
@@ -399,14 +878,90 @@ function App() {
           )}
         </section>
 
+        {/* Ask the graph through an AI provider */}
+        <section className="agent-workspace">
+          <div className="query-heading">
+            <div>
+              <span className="section-eyebrow">AI AGENT</span>
+              <h2>Ask the graph</h2>
+              <p>Answers are grounded in read-only queries against Relate.</p>
+            </div>
+
+            {agentProviders.length > 1 && (
+              <label className="agent-provider-label">
+              <select
+                value={agentProvider}
+                onChange={(event) => setAgentProvider(event.target.value)}
+                disabled={agentLoading}
+                aria-label="Select AI model"
+              >
+                {agentProviders.map((provider) => (
+                  <option key={provider} value={provider}>
+                    {{
+                      openai: "OpenAI",
+                      anthropic: "Anthropic",
+                      google: "Google",
+                    }[provider] ?? provider}
+                  </option>
+                ))}
+              </select>
+              </label>
+            )}
+          </div>
+
+          <div className="agent-form">
+            <textarea
+              value={agentQuestion}
+              onChange={(event) => setAgentQuestion(event.target.value)}
+              aria-label="Question about the selected graph"
+              placeholder="What connects the main entities in this graph?"
+              maxLength={2000}
+              rows={3}
+              disabled={agentProviders.length === 0 || agentLoading}
+            />
+            <button
+              className="run-button"
+              onClick={() => void askAgent()}
+              disabled={agentProviders.length === 0 || agentLoading}
+              type="button"
+            >
+              {agentLoading ? (
+                <>
+                  <span className="button-spinner" />
+                  Thinking...
+                </>
+              ) : (
+                "Ask graph"
+              )}
+            </button>
+          </div>
+
+          {agentError && (
+            <div className="query-error agent-error">
+              <strong>Agent request failed</strong>
+              <span>{agentError}</span>
+            </div>
+          )}
+
+          {agentResponse && (
+            <div className="agent-answer" aria-live="polite">
+              <p>{agentResponse.answer}</p>
+              <details>
+                <summary>Generated Cypher</summary>
+                <pre>{agentResponse.query}</pre>
+              </details>
+            </div>
+          )}
+        </section>
+
         {/* Cypher query workspace */}
         <section className="query-workspace">
           <div className="query-heading">
             <div>
-              <span className="section-eyebrow">DATABASE</span>
+              <span className="section-eyebrow">DATASET</span>
               <h2>Cypher query</h2>
               <p>
-                Query your repository graph directly through Relate.
+                Query the selected graph directly with Cypher.
               </p>
             </div>
 
@@ -448,12 +1003,12 @@ function App() {
               onKeyDown={handleEditorKeyDown}
               spellCheck={false}
               aria-label="Cypher query editor"
-              placeholder="Enter a Cypher query..."
+              placeholder="Enter a Cypher query for this dataset..."
             />
 
             <div className="editor-footer">
               <span className="editor-info">
-                Relate · neo4j database · Maximum 100 displayed rows
+                {selectedDatasetLabel || "Relate"} · Maximum 100 displayed rows
               </span>
 
               <button

@@ -1,113 +1,107 @@
 # RepoGraph
 
-**An interactive codebase relationship explorer powered by Relate.**
+**Explore codebases as connected graphs using Relate, Cypher, and an interactive React interface.**
 
-RepoGraph analyzes Python repositories, extracts their structural relationships, stores the resulting graph in **Relate**, and visualizes how files, classes, and functions connect.
+## Use Case
 
-It combines static code analysis, graph persistence, Cypher queries, and interactive visualization to make unfamiliar codebases easier to understand.
+Understanding an unfamiliar codebase often requires tracing dependencies across files, locating function calls, and understanding how different components relate to one another.
 
-## Project Goals
+RepoGraph addresses this problem by scanning Python repositories and representing their structure as a graph. Developers can explore the resulting relationships visually or query them using Cypher.
 
-Understanding an unfamiliar codebase can be challenging. Developers often need to navigate multiple files manually to understand how components depend on one another.
+The primary relationships include:
 
-RepoGraph aims to simplify this process by:
+- **CONTAINS:** Connects projects to files and files to classes and functions.
+- **IMPORTS:** Represents dependencies between Python source files.
+- **CALLS:** Represents function-to-function calls.
 
-- **Automatically analyzing repositories:** Scan Python source files and extract code structures.
-- **Mapping code relationships:** Identify file dependencies, imports, and function calls.
-- **Building a code graph:** Store extracted entities and relationships in Relate.
-- **Visualizing code structure:** Display the repository as an interactive graph.
-- **Querying repository relationships:** Use Cypher to explore stored graph data.
-- **Supporting AI-agent integration:** Make the graph accessible through Relate's MCP service.
+The goal is to make codebase structure easier to understand, navigate, and investigate.
 
-## Supported Entities
+## How It Uses Relate
 
-| Entity | Description |
+RepoGraph uses Relate as its primary graph database for storing, querying, and exploring repository relationships.
+
+- **Mode:** Single-file storage.
+- **Why this mode:** A single persistent database file makes the graph easy to manage, transport, and include with the project. It preserves scanned repository data across application restarts without requiring a separate database deployment.
+- **What the graph models:**
+
+| Graph entity | Description |
 |---|---|
-| `Project` | The analyzed repository |
-| `File` | A Python source file |
-| `Class` | A class defined in a source file |
-| `Function` | A function or method defined in a source file |
-
-## Supported Relationships
+| Project | The scanned repository |
+| File | Python source files |
+| Class | Classes defined in source files |
+| Function | Functions and methods defined in source files |
 
 | Relationship | Description |
 |---|---|
-| `CONTAINS` | Projects contain files; files contain classes and functions |
-| `IMPORTS` | A Python file imports another local file |
-| `CALLS` | A function calls another function when the target can be resolved |
+| CONTAINS | Connects projects to files and files to classes and functions |
+| IMPORTS | Represents dependencies between source files |
+| CALLS | Represents function-to-function calls |
+
+Relate is launched locally by the RepoGraph startup script. The backend communicates with the Relate database through its HTTP Query API and executes Cypher queries against the same persistent graph used by the frontend.
+
+Relate also provides a Model Context Protocol (MCP) interface, allowing compatible AI clients to connect to the graph database.
 
 ## Technology Stack
 
 ### Backend
-
-- **Python** — backend language and source-code analysis
-- **FastAPI** — REST API framework
-- **Uvicorn** — ASGI server
-- **Python AST** — Python source-code parsing and analysis
-- **Relate (`relate-db`)** — embedded graph database and Cypher query engine
-- **Relate HTTP Query API** — application access to the graph database
+- Python
+- FastAPI
+- Uvicorn
+- Python AST for source-code analysis
+- Relate graph database
+- Cypher query language
 
 ### Frontend
+- React
+- TypeScript
+- Vite
+- React Flow
+- Lucide icons
 
-- **React** — user interface
-- **TypeScript** — frontend development
-- **Vite** — development server and build tooling
-- **React Flow (`@xyflow/react`)** — interactive graph visualization
-- **Lucide React** — interface icons
-
-### Graph and Agent Integration
-
-- **Cypher** — graph querying and exploration
-- **Relate MCP service** — exposes graph database capabilities to compatible AI clients
+### Database and Integration
+- Relate HTTP Query API
+- Cypher
+- Relate MCP interface
 
 ## Architecture
 
-RepoGraph uses Relate as its graph data store.
-
-The application consists of three primary components:
-
-1. **Frontend:** Displays the repository graph and provides a Cypher query workspace.
-2. **FastAPI backend:** Scans repositories, manages graph operations, and exposes application API endpoints.
-3. **Relate:** Stores graph data, executes Cypher queries, and provides HTTP and MCP interfaces.
-
 ```text
-                   RepoGraph
-                       |
-          +------------+------------+
-          |                         |
-      Frontend                 FastAPI Backend
-       React                       Python
-          |                         |
-          |                    Python Scanner
-          |                         |
-          |                    Graph Store
-          |                         |
-          +-------------------------+
-                       |
-                 Relate Database
-                       |
-             +---------+---------+
-             |         |         |
-           Cypher     HTTP       MCP
-             |         |         |
-          Queries   Backend API  AI Clients
+                RepoGraph
+                    |
+          +---------+---------+
+          |                   |
+       Frontend             Backend
+       React UI             FastAPI
+          |                   |
+          |             Python Scanner
+          |                   |
+          |              Graph Store
+          |                   |
+          +--------+----------+
+                   |
+               Relate
+            Graph Database
+                   |
+          +--------+--------+
+          |                 |
+       Cypher              MCP
+       Queries          Interface
 ```
 
-The Relate database runs as a local service for the application. The backend communicates with its HTTP Query API, while compatible AI clients can connect through its MCP interface.
+The frontend communicates with the FastAPI backend. The backend handles repository scanning, graph operations, and Cypher query execution through Relate.
 
-The frontend communicates with FastAPI rather than implementing the MCP protocol itself.
+Relate is the source of truth for the graph data. The frontend displays graph information retrieved from the backend rather than maintaining a separate graph database.
 
 ## Project Structure
 
 ```text
 repograph/
 ├── backend/
-│   ├── app/
-│   │   ├── main.py
-│   │   └── services/
-│   │       ├── python_scanner.py
-│   │       └── graph_store.py
-│   └── ...
+│   └── app/
+│       ├── main.py
+│       └── services/
+│           ├── graph_store.py
+│           └── python_scanner.py
 │
 ├── frontend/
 │   ├── src/
@@ -127,141 +121,111 @@ repograph/
 └── README.md
 ```
 
-The `data/` directory contains the persistent Relate database. The active database file is:
+## Setup and Run
 
-```text
-data/repograph_store.rl
-```
+### Prerequisites
 
-Preserve this file to retain previously scanned graph data.
+Install the following:
 
-## Prerequisites
+- Python 3
+- Node.js and npm
+- Git
+- Relate CLI
 
-Install the following before setting up the project:
+Install the Relate CLI using the official installation instructions:
 
-| Requirement | Purpose |
-|---|---|
-| Python 3 | Backend runtime |
-| Node.js | Frontend runtime |
-| npm | Frontend dependency management |
-| Relate CLI | Starts the Relate database and its services |
-| Git | Repository management |
+https://relatedb.ai/
 
-The Relate CLI must be available in your `PATH` or at `~/.local/bin/relate`.
-
-## Installation
-
-Clone the repository:
+### Clone the repository
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
+git clone https://github.com/Sadasiva20/repograph.git
 cd repograph
 ```
 
-Install the Relate CLI separately if it is not already installed. Follow the official Relate installation instructions.
+### Configure environment variables
 
-The project launcher handles the remaining local setup, including:
+The root `.env.example` file is a template for optional AI providers. Copy it to `.env` in the repository root:
 
-- Creating the root Python virtual environment if needed.
-- Checking and installing backend dependencies.
-- Installing frontend dependencies when `node_modules` is missing.
-- Creating the data directory.
-- Starting Relate, FastAPI, and Vite.
+```bash
+cp .env.example .env
+```
 
-## Running Locally
+Edit `.env` and add a key only for a provider you want to use with **Ask the graph**:
 
-Start all application services from the project root:
+```dotenv
+OPENAI_API_KEY=
+ANTHROPIC_API_KEY=
+GOOGLE_API_KEY=
+```
+
+These keys are optional. Creating a graph from a description or from Cypher uses the local description compiler and Relate; it does not require an AI key. AI keys are used by the separate **Ask the graph** feature. Keep `.env` private and do not commit it. Restart RepoGraph after changing provider keys.
+
+### Start RepoGraph
+
+Make the startup script executable:
 
 ```bash
 chmod +x run.sh
+```
+
+Start the application:
+
+```bash
 ./run.sh
 ```
 
-The launcher starts the following services:
+The startup script checks the required dependencies, creates the root Python virtual environment if necessary, installs backend dependencies, checks frontend dependencies, and starts Relate, FastAPI, and the Vite development server.
 
-| Service | Address | Purpose |
-|---|---|---|
-| Frontend | `http://127.0.0.1:5173` | Interactive RepoGraph interface |
-| FastAPI | `http://127.0.0.1:8000` | Application backend |
-| FastAPI Docs | `http://127.0.0.1:8000/docs` | Interactive API documentation |
-| Relate HTTP | `http://127.0.0.1:7474` | Cypher Query API |
-| Relate MCP | `http://127.0.0.1:8001` | MCP service |
+### Application URLs
 
-Open the frontend in your browser:
+| Service | URL |
+|---|---|
+| Frontend | http://127.0.0.1:5173 |
+| Backend API | http://127.0.0.1:8000 |
+| API documentation | http://127.0.0.1:8000/docs |
+| Relate HTTP API | http://127.0.0.1:7474 |
+| Relate MCP | http://127.0.0.1:8001 |
 
-```text
-http://127.0.0.1:5173
-```
+The current development configuration uses local loopback addresses and disables Relate authentication. Do not expose these services to an untrusted network without configuring appropriate authentication and access controls.
 
-Press `Ctrl+C` in the launcher terminal to stop the services.
-
-**Development security:** The local Relate instance uses `--auth none` and binds to loopback addresses. This configuration is intended only for trusted local development. Configure authentication and appropriate network restrictions before exposing services beyond the local machine.
+Press `Ctrl+C` in the startup terminal to stop the application services.
 
 ## Using RepoGraph
 
-### 1. Scan a Python repository
+### 1. Scan a repository
 
-With all services running, send a POST request to the scan endpoint.
+Enter a local Python repository path in the frontend and start the scan.
 
-Example using the included sample repository:
+Alternatively, use the backend API:
 
 ```bash
 curl -X POST http://127.0.0.1:8000/api/scan \
   -H "Content-Type: application/json" \
-  -d '{"repository_path":"/absolute/path/to/repograph/samples/sample_app"}'
+  -d '{
+    "repository_path": "/path/to/python/repository"
+  }'
 ```
 
-Replace the repository path with the absolute path of the Python repository you want to analyze.
+The scanner analyzes Python source files and extracts:
 
-A successful scan returns a summary similar to:
+- Projects and source files
+- Classes
+- Functions and methods
+- Import relationships
+- Function call relationships
 
-```json
-{
-  "message": "Repository scanned and saved successfully.",
-  "repository": "sample_app",
-  "files": 3,
-  "classes": 1,
-  "functions": 5,
-  "imports": 2,
-  "calls": 5
-}
-```
-
-The scanner extracts repository structures and relationships and saves them to Relate.
+The extracted information is stored in Relate.
 
 ### 2. Explore the graph
 
-Open the frontend:
+The frontend displays the scanned repository as an interactive graph.
 
-```text
-http://127.0.0.1:5173
-```
+Users can explore the nodes and relationships to understand how source files, classes, and functions connect.
 
-The graph visualization displays the repository's entities and relationships.
+### 3. Query the graph using Cypher
 
-The interface provides:
-
-- Interactive graph navigation.
-- Visual differentiation between entity types.
-- Node and relationship counts.
-- A Cypher query workspace.
-- Tabular and JSON query result views.
-
-### 3. Query the graph with Cypher
-
-RepoGraph exposes a Cypher endpoint through FastAPI.
-
-Example:
-
-```bash
-curl -X POST http://127.0.0.1:8000/api/cypher \
-  -H "Content-Type: application/json" \
-  -d '{
-    "query": "MATCH (n) RETURN count(n) AS total_nodes",
-    "parameters": {},
-    "max_rows": 100
-  }'
-```
+RepoGraph includes a Cypher query workspace for executing queries against the Relate database.
 
 Example queries:
 
@@ -279,7 +243,7 @@ MATCH ()-[r]->()
 RETURN count(r) AS total_relationships
 ```
 
-**List all functions**
+**Find functions**
 
 ```cypher
 MATCH (f:Function)
@@ -291,126 +255,151 @@ LIMIT 25
 
 ```cypher
 MATCH (source:File)-[:IMPORTS]->(target:File)
-RETURN source.name AS source_file,
-       target.name AS imported_file
+RETURN source.path, target.path
+LIMIT 25
 ```
 
 **Explore function calls**
 
 ```cypher
-MATCH (caller:Function)-[:CALLS]->(callee:Function)
-RETURN caller.name AS caller,
-       callee.name AS callee
+MATCH (caller:Function)-[:CALLS]->(target:Function)
+RETURN caller.name, target.name
+LIMIT 25
 ```
 
-The query workspace supports displaying results as tables or JSON.
+The query workspace displays the returned fields, results, execution information, and errors.
 
-The `max_rows` parameter controls the number of rows returned by the application wrapper. It is not a server-side Relate query limit.
+Queries can also be submitted through the backend API:
 
-## Backend API
+```bash
+curl -X POST http://127.0.0.1:8000/api/cypher \
+  -H "Content-Type: application/json" \
+  -d '{
+    "query": "MATCH (n) RETURN count(n) AS total_nodes",
+    "max_rows": 100
+  }'
+```
+
+The `max_rows` parameter controls the number of rows returned by the application. It is an application-level result limit, not a native server-side Relate query limit.
+
+### 4. Create a graph from a description or Cypher
+
+Select **Create graph** beside the dataset picker. Enter a graph name, then choose a creation mode:
+
+- **Describe:** Write what entities and relationships the graph should contain. This mode builds Cypher locally and does not require an AI provider.
+- **Cypher:** Enter a single Cypher `CREATE` statement directly.
+
+For example, this description creates three named people and connects each pair with both relationship types:
+
+```text
+Create people named Bob, Alice, Jacob and label as friends and coworkers.
+```
+
+Description mode recognizes common entity categories such as people, teams, projects, tasks, documents, products, locations, and repositories. It also recognizes common relationship language, including “work on,” “owns,” “manages,” and “depends on.” Explicit people names are stored as `Person` nodes; relationship labels such as friends and coworkers become relationship types. For best results, name the entities explicitly and state how they relate.
+
+The equivalent direct Cypher can be entered in **Cypher** mode:
+
+```cypher
+CREATE (bob:Person {name: 'Bob'}),
+       (alice:Person {name: 'Alice'}),
+       (jacob:Person {name: 'Jacob'}),
+       (bob)-[:FRIENDS]->(alice),
+       (bob)-[:FRIENDS]->(jacob),
+       (alice)-[:FRIENDS]->(jacob),
+       (bob)-[:COWORKERS]->(alice),
+       (bob)-[:COWORKERS]->(jacob),
+       (alice)-[:COWORKERS]->(jacob);
+```
+
+Use one `CREATE` statement. A trailing semicolon is accepted. The app rejects multiple statements and non-`CREATE` clauses to keep graph creation isolated. Each successful creation writes a new file under `data/` (for example, `data/zz-created-friends-and-coworkers.rl`), starts a Relate service for it, and selects it as the active dataset. Existing graph files are not replaced. Use the dataset picker to switch between the new graph and other datasets.
+
+## API Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/api/health` | Check backend and Relate availability |
-| POST | `/api/scan` | Scan a repository and persist its graph |
-| GET | `/api/graph` | Retrieve graph nodes and relationships |
-| POST | `/api/cypher` | Execute a Cypher query against Relate |
+| GET | `/api/health` | Checks backend and Relate connectivity |
+| GET | `/api/datasets` | Lists available local graph datasets |
+| POST | `/api/datasets/create` | Creates and activates a graph from a description or Cypher |
+| POST | `/api/scan` | Scans a Python repository |
+| GET | `/api/graph` | Retrieves graph nodes and relationships |
+| POST | `/api/cypher` | Executes a Cypher query |
 
-### Cypher Request Format
+## Graph Model
 
-```json
-{
-  "query": "MATCH (n) RETURN n LIMIT 10",
-  "parameters": {},
-  "max_rows": 100
-}
-```
-
-- `query`: Cypher statement to execute.
-- `parameters`: Optional Cypher query parameters.
-- `max_rows`: Maximum number of rows returned by the application wrapper.
-
-## Graph Data Model
-
-RepoGraph uses the following graph structure:
+The current graph schema represents Python repository structure.
 
 ```text
-Project
-  └── CONTAINS → File
-                    ├── CONTAINS → Class
-                    └── CONTAINS → Function
+(Project)
+    |
+    | CONTAINS
+    v
+  (File)
+    |
+    +------ CONTAINS ------> (Class)
+    |
+    +------ CONTAINS ------> (Function)
+    |
+    +------ IMPORTS -------> (File)
 
-File ── IMPORTS ──→ File
-
-Function ── CALLS ──→ Function
+(Function)
+    |
+    +------ CALLS ---------> (Function)
 ```
 
-The graph is stored in Relate, which provides graph persistence and Cypher-based querying.
+This structure allows RepoGraph to explore repository organization, file dependencies, and function call relationships.
 
-## Persistence
+## Where the Data Lives
 
-RepoGraph stores graph data in a native Relate database file:
+RepoGraph uses Relate's **single-file storage mode**.
+
+The persistent database is located at:
 
 ```text
 data/repograph_store.rl
 ```
 
-The database persists independently of the frontend and FastAPI processes.
+This file stores the graph data created during repository scans.
 
-Restarting the application does not require rescanning a repository whose graph data is already stored.
+The database is managed by the local Relate process launched by `run.sh`. The FastAPI backend communicates with that process through the Relate HTTP Query API.
 
-Keep the `data/` directory when preserving existing graph data. Do not delete or replace the active database file unless you intend to reset the stored graph.
+Graph data persists when RepoGraph is stopped and restarted. Existing graph data can therefore be queried again without rescanning the repository.
+
+Keep this file when preserving the project's scanned graph data. Do not delete or replace it unless you intentionally want to reset the database.
 
 ## MCP Integration
 
-Relate provides an MCP service that allows compatible AI clients to interact with the graph database.
+Relate provides an MCP interface alongside its HTTP Query API.
 
-The local MCP service is started by the project launcher at:
+MCP and Cypher serve different purposes:
 
-```text
-http://127.0.0.1:8001
-```
+- **Cypher** is the query language used to retrieve and manipulate graph data.
+- **MCP** provides a standardized interface through which compatible AI clients can discover and invoke available tools.
 
-MCP and Cypher have different responsibilities:
+RepoGraph launches Relate with its MCP interface enabled. This provides an integration point for AI-assisted graph exploration.
 
-- **Cypher** provides the graph query language.
-- **MCP** provides a standardized interface through which AI clients can discover and invoke available tools.
+End-to-end MCP client interactions and agent workflows remain subject to integration testing.
 
-Both interfaces operate against the Relate database rather than maintaining separate graph copies.
+## Current Implementation and Future Improvements
 
-MCP client compatibility and end-to-end agent workflows should be verified as part of the integration testing process.
+Current functionality includes:
 
-## Current Implementation
+- Python repository scanning
+- Extraction of files, classes, functions, imports, and function calls
+- Persistent graph storage using Relate
+- Interactive graph visualization
+- Cypher query execution through the backend
+- Relate HTTP Query API integration
+- Relate MCP interface enabled through the local database process
 
-The current implementation includes:
+Potential improvements include:
 
-- Python repository scanning using AST.
-- Extraction of files, classes, functions, and methods.
-- Local Python import detection.
-- Function-call relationship extraction.
-- Relate graph persistence.
-- Cypher execution through the Relate HTTP Query API.
-- FastAPI endpoints for scanning, graph retrieval, health checks, and Cypher queries.
-- Interactive React Flow graph visualization.
-- Frontend Cypher query editor.
-- Tabular and JSON query result views.
-- Relate HTTP and MCP services started through the unified launcher.
-- Persistent graph data across application restarts.
-
-## Future Improvements
-
-Potential areas for development include:
-
-- Improved graph layout and navigation.
-- Relationship-type filtering and graph exploration controls.
-- More accurate function-call resolution.
-- Support for additional programming languages.
-- Code dependency and change-impact analysis.
-- Natural-language questions about repository structure.
-- Richer AI-agent workflows through MCP.
-- More detailed query result rendering for graph nodes and relationships.
-- Improved handling of large repositories and graph visualization performance.
+- Natural-language graph queries through an AI agent
+- Automatic Cypher generation from user questions
+- Variable definitions and variable relationships in the graph
+- More advanced dependency and data-flow analysis
+- Expanded language support
+- Improved graph filtering and navigation
 
 ## License
 
-Add the project's chosen license here before public distribution.
+License information to be added.

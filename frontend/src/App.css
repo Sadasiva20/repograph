@@ -170,6 +170,198 @@ button {
 
 /* Graph legend */
 
+.graph-heading-tools {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+.dataset-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dataset-picker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #cbd5e1;
+  font-size: 11px;
+}
+
+.dataset-picker select {
+  min-width: 190px;
+  max-width: 280px;
+  padding: 8px 10px;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #e2e8f0;
+  font: inherit;
+}
+
+.dataset-picker select:focus {
+  border-color: #38bdf8;
+}
+
+.graph-action-button {
+  width: 36px;
+  min-height: 36px;
+  display: inline-grid;
+  flex: 0 0 36px;
+  place-items: center;
+  padding: 0;
+  border-radius: 6px;
+  border: 1px solid;
+}
+
+.create-graph-toggle {
+  border-color: #0e7490;
+  background: #0c2631;
+  color: #bae6fd;
+}
+
+.create-graph-toggle:hover:not(:disabled) {
+  background: #123849;
+}
+
+.remove-graph-toggle {
+  border-color: #7f1d1d;
+  background: #2b1519;
+  color: #fecaca;
+}
+
+.remove-graph-toggle:hover:not(:disabled) {
+  background: #451a1a;
+}
+
+.graph-action-button[aria-disabled="true"],
+.graph-action-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.dataset-action-error {
+  margin: -6px 0 0;
+  color: #fca5a5;
+  font-size: 11px;
+}
+
+.create-graph-panel {
+  width: min(680px, 100%);
+  margin: 16px 0 0 auto;
+  padding: 16px;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #0f172a;
+}
+
+.create-graph-form {
+  display: grid;
+  gap: 12px;
+}
+
+.create-graph-mode {
+  width: fit-content;
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  background: #020617;
+}
+
+.create-graph-mode button {
+  min-width: 84px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.create-graph-mode button.active {
+  background: #164e63;
+  color: #e0f2fe;
+}
+
+.create-graph-form label {
+  display: grid;
+  gap: 6px;
+  color: #cbd5e1;
+  font-size: 11px;
+}
+
+.create-graph-form input,
+.create-graph-form textarea {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  outline: none;
+  background: #020617;
+  color: #e2e8f0;
+  font: inherit;
+}
+
+.create-graph-form textarea {
+  min-height: 92px;
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.create-graph-form input:focus,
+.create-graph-form textarea:focus {
+  border-color: #38bdf8;
+}
+
+.create-graph-form input::placeholder,
+.create-graph-form textarea::placeholder {
+  color: #64748b;
+}
+
+.create-graph-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.create-graph-result {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid #334155;
+  color: #a7f3d0;
+  font-size: 12px;
+}
+
+.create-graph-result p {
+  margin: 0 0 10px;
+}
+
+.create-graph-result details {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.create-graph-result summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.create-graph-result pre {
+  overflow: auto;
+  max-height: 220px;
+  padding: 12px;
+  border-left: 2px solid #0e7490;
+  background: #020617;
+  color: #a5f3fc;
+  font-family: "JetBrains Mono", "Fira Code", monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .graph-legend {
   display: flex;
   flex-wrap: wrap;
@@ -266,6 +458,109 @@ button {
 }
 
 /* Query workspace */
+
+.agent-workspace {
+  margin-top: 34px;
+  padding-top: 24px;
+  border-top: 1px solid #1e293b;
+}
+
+.agent-provider-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.agent-provider-label select {
+  min-width: 130px;
+  padding: 8px 10px;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  background: #0f172a;
+  color: #e2e8f0;
+  font: inherit;
+}
+
+.agent-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px;
+  align-items: end;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.agent-form textarea {
+  width: 100%;
+  min-height: 84px;
+  resize: vertical;
+  padding: 13px 14px;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  outline: none;
+  background: #0f172a;
+  color: #e2e8f0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.agent-form textarea:focus,
+.agent-provider-label select:focus {
+  border-color: #38bdf8;
+}
+
+.agent-form textarea::placeholder {
+  color: #64748b;
+}
+
+.agent-form .run-button {
+  min-height: 42px;
+  background: #0e7490;
+}
+
+.agent-form .run-button:hover:not(:disabled) {
+  background: #0891b2;
+}
+
+.agent-error {
+  margin-top: 14px;
+}
+
+.agent-answer {
+  margin-top: 16px;
+  padding: 16px 0 0;
+  border-top: 1px solid #334155;
+  color: #dbeafe;
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+}
+
+.agent-answer p {
+  margin: 0 0 12px;
+}
+
+.agent-answer details {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.agent-answer summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.agent-answer pre {
+  overflow: auto;
+  padding: 12px;
+  border-left: 2px solid #0e7490;
+  background: #0f172a;
+  color: #a5f3fc;
+  font-family: "JetBrains Mono", "Fira Code", monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 .query-workspace {
   margin-top: 34px;
@@ -610,6 +905,36 @@ button {
     gap: 10px;
   }
 
+  .graph-heading-tools {
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  .dataset-actions {
+    width: 100%;
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .dataset-picker {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .dataset-picker select {
+    min-width: 0;
+    width: min(65%, 280px);
+  }
+
+  .create-graph-panel {
+    width: 100%;
+    padding: 13px;
+  }
+
+  .create-graph-footer .run-button {
+    width: 100%;
+  }
+
   .graph-container {
     height: 430px;
   }
@@ -617,6 +942,14 @@ button {
   .editor-footer {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .agent-form {
+    grid-template-columns: 1fr;
+  }
+
+  .agent-form .run-button {
+    width: 100%;
   }
 
   .run-button {

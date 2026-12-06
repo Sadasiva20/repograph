@@ -10,6 +10,7 @@ DATA_DIR="$ROOT_DIR/data"
 DATABASE_FILE="$DATA_DIR/repograph_store.rl"
 
 RELATE_PID=""
+RELATE_PIDS=()
 BACKEND_PID=""
 FRONTEND_PID=""
 
@@ -17,7 +18,7 @@ cleanup() {
     echo ""
     echo "Stopping RepoGraph..."
 
-    for pid in "$FRONTEND_PID" "$BACKEND_PID" "$RELATE_PID"; do
+    for pid in "$FRONTEND_PID" "$BACKEND_PID" "${RELATE_PIDS[@]}"; do
         if [[ -n "$pid" ]]; then
             kill "$pid" 2>/dev/null || true
         fi
@@ -27,6 +28,27 @@ cleanup() {
 }
 
 trap cleanup EXIT INT TERM
+
+wait_for_relate() {
+    local port="$1"
+    local pid="$2"
+
+    for attempt in $(seq 1 30); do
+        if ! kill -0 "$pid" 2>/dev/null; then
+            echo "Error: Relate process on port $port exited unexpectedly."
+            exit 1
+        fi
+
+        if curl --silent --fail "http://127.0.0.1:$port/" >/dev/null; then
+            return 0
+        fi
+
+        sleep 1
+    done
+
+    echo "Error: Relate on port $port did not become available within 30 seconds."
+    exit 1
+}
 
 echo "================================"
 echo "       RepoGraph Launcher"
@@ -100,31 +122,30 @@ echo "Starting Relate database..."
     --auth none &
 
 RELATE_PID=$!
+RELATE_PIDS+=("$RELATE_PID")
 
-# Wait for Relate HTTP API
 echo "Waiting for Relate HTTP API..."
+wait_for_relate 7474 "$RELATE_PID"
 
-RELATE_READY=0
-
-for attempt in $(seq 1 30); do
-    if ! kill -0 "$RELATE_PID" 2>/dev/null; then
-        echo "Error: Relate process exited unexpectedly."
-        exit 1
+DATASET_PORT=7475
+for dataset_file in "$DATA_DIR"/*.rl; do
+    if [[ ! -e "$dataset_file" || "$dataset_file" == "$DATABASE_FILE" ]]; then
+        continue
     fi
 
-    if curl --silent --fail \
-        http://127.0.0.1:7474/ >/dev/null; then
-        RELATE_READY=1
-        break
-    fi
+    echo "Serving dataset: $(basename "$dataset_file") on port $DATASET_PORT"
+    "$RELATE_BIN" serve \
+        --database "$dataset_file" \
+        --host 127.0.0.1 \
+        --http "$DATASET_PORT" \
+        --origin http://127.0.0.1:5173 \
+        --auth none &
 
-    sleep 1
+    RELATE_PID=$!
+    RELATE_PIDS+=("$RELATE_PID")
+    wait_for_relate "$DATASET_PORT" "$RELATE_PID"
+    DATASET_PORT=$((DATASET_PORT + 1))
 done
-
-if [[ "$RELATE_READY" -ne 1 ]]; then
-    echo "Error: Relate did not become available within 30 seconds."
-    exit 1
-fi
 
 echo "Relate HTTP API is ready."
 
@@ -132,6 +153,7 @@ echo "Relate HTTP API is ready."
 echo "Starting backend..."
 
 cd "$BACKEND_DIR"
+export REPOGRAPH_RELATE_BIN="$RELATE_BIN"
 
 "$PYTHON" -m uvicorn app.main:app \
     --reload \
