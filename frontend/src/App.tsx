@@ -62,12 +62,6 @@ interface QueryResult {
   [key: string]: unknown;
 }
 
-interface AgentResponse {
-  answer: string;
-  provider: string;
-  query: string;
-}
-
 interface GraphCreationResponse {
   dataset: DatasetOption;
   datasets: DatasetOption[];
@@ -166,14 +160,6 @@ function App() {
   const [queryError, setQueryError] = useState("");
   const [queryResult, setQueryResult] =
     useState<QueryResult | null>(null);
-
-  const [agentProviders, setAgentProviders] = useState<string[]>([]);
-  const [agentProvider, setAgentProvider] = useState("openai");
-  const [agentQuestion, setAgentQuestion] = useState("");
-  const [agentLoading, setAgentLoading] = useState(false);
-  const [agentError, setAgentError] = useState("");
-  const [agentResponse, setAgentResponse] =
-    useState<AgentResponse | null>(null);
 
   const [createGraphOpen, setCreateGraphOpen] = useState(false);
   const [createGraphName, setCreateGraphName] = useState("New graph");
@@ -358,35 +344,6 @@ function App() {
     };
   }, [selectedDataset]);
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function loadAgentProviders() {
-      try {
-        const response = await fetch(`${API_URL}/api/agent/providers`);
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error("Could not load AI provider settings.");
-        }
-
-        if (!cancelled) {
-          const providers: string[] = data.providers ?? [];
-          setAgentProviders(providers);
-          if (data.default) setAgentProvider(data.default);
-        }
-      } catch {
-        if (!cancelled) setAgentProviders([]);
-      }
-    }
-
-    void loadAgentProviders();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
   // Execute Cypher through the FastAPI backend.
   async function runQuery() {
     const trimmedQuery = query.trim();
@@ -444,53 +401,6 @@ function App() {
     }
   }
 
-  async function askAgent() {
-    const trimmedQuestion = agentQuestion.trim();
-
-    if (!trimmedQuestion) {
-      setAgentError("Enter a question about this graph.");
-      return;
-    }
-
-    if (!selectedDataset) {
-      setAgentError("Choose a dataset first.");
-      return;
-    }
-
-    setAgentLoading(true);
-    setAgentError("");
-    setAgentResponse(null);
-
-    try {
-      const response = await fetch(`${API_URL}/api/agent/ask`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          question: trimmedQuestion,
-          provider: agentProvider,
-          dataset: selectedDataset,
-        }),
-      });
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          typeof data.detail === "string"
-            ? data.detail
-            : "The AI request failed.",
-        );
-      }
-
-      setAgentResponse(data as AgentResponse);
-    } catch (error) {
-      setAgentError(
-        error instanceof Error ? error.message : "The AI request failed.",
-      );
-    } finally {
-      setAgentLoading(false);
-    }
-  }
-
   async function createGraph(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedName = createGraphName.trim();
@@ -540,8 +450,6 @@ function App() {
       rememberDataset(result.dataset.id);
       setQueryResult(null);
       setQueryError("");
-      setAgentResponse(null);
-      setAgentError("");
       setActiveTab("table");
       setCreatedGraph(result);
     } catch (error) {
@@ -590,8 +498,6 @@ function App() {
       setCreatedGraph(null);
       setQueryResult(null);
       setQueryError("");
-      setAgentResponse(null);
-      setAgentError("");
     } catch (error) {
       setDatasetActionError(
         error instanceof Error ? error.message : "Graph removal failed.",
@@ -674,10 +580,8 @@ function App() {
                     setDatasetActionError("");
                     setQueryResult(null);
                     setQueryError("");
-                    setAgentResponse(null);
-                    setAgentError("");
                   }}
-                  disabled={datasets.length < 2 || graphLoading || queryLoading || agentLoading || createGraphLoading || removeGraphLoading}
+                  disabled={datasets.length < 2 || graphLoading || queryLoading || createGraphLoading || removeGraphLoading}
                   aria-label="Select graph dataset"
                 >
                   {datasets.map((dataset) => (
@@ -710,7 +614,7 @@ function App() {
                 aria-label="Remove graph"
                 aria-disabled={!canRemoveGraph}
                 type="button"
-                disabled={removeGraphLoading || graphLoading || queryLoading || agentLoading || createGraphLoading}
+                disabled={removeGraphLoading || graphLoading || queryLoading || createGraphLoading}
               >
                 <Minus size={18} aria-hidden="true" />
               </button>
@@ -815,7 +719,7 @@ function App() {
             </form>
 
             {createGraphError && (
-              <div className="query-error agent-error" role="alert">
+              <div className="query-error" role="alert">
                 <strong>Graph creation failed</strong>
                 <span>{createGraphError}</span>
               </div>
@@ -875,82 +779,6 @@ function App() {
                 maskColor="rgba(2, 6, 23, 0.7)"
               />
             </ReactFlow>
-          )}
-        </section>
-
-        {/* Ask the graph through an AI provider */}
-        <section className="agent-workspace">
-          <div className="query-heading">
-            <div>
-              <span className="section-eyebrow">AI AGENT</span>
-              <h2>Ask the graph</h2>
-              <p>Answers are grounded in read-only queries against Relate.</p>
-            </div>
-
-            {agentProviders.length > 1 && (
-              <label className="agent-provider-label">
-              <select
-                value={agentProvider}
-                onChange={(event) => setAgentProvider(event.target.value)}
-                disabled={agentLoading}
-                aria-label="Select AI model"
-              >
-                {agentProviders.map((provider) => (
-                  <option key={provider} value={provider}>
-                    {{
-                      openai: "OpenAI",
-                      anthropic: "Anthropic",
-                      google: "Google",
-                    }[provider] ?? provider}
-                  </option>
-                ))}
-              </select>
-              </label>
-            )}
-          </div>
-
-          <div className="agent-form">
-            <textarea
-              value={agentQuestion}
-              onChange={(event) => setAgentQuestion(event.target.value)}
-              aria-label="Question about the selected graph"
-              placeholder="What connects the main entities in this graph?"
-              maxLength={2000}
-              rows={3}
-              disabled={agentProviders.length === 0 || agentLoading}
-            />
-            <button
-              className="run-button"
-              onClick={() => void askAgent()}
-              disabled={agentProviders.length === 0 || agentLoading}
-              type="button"
-            >
-              {agentLoading ? (
-                <>
-                  <span className="button-spinner" />
-                  Thinking...
-                </>
-              ) : (
-                "Ask graph"
-              )}
-            </button>
-          </div>
-
-          {agentError && (
-            <div className="query-error agent-error">
-              <strong>Agent request failed</strong>
-              <span>{agentError}</span>
-            </div>
-          )}
-
-          {agentResponse && (
-            <div className="agent-answer" aria-live="polite">
-              <p>{agentResponse.answer}</p>
-              <details>
-                <summary>Generated Cypher</summary>
-                <pre>{agentResponse.query}</pre>
-              </details>
-            </div>
           )}
         </section>
 

@@ -459,111 +459,10 @@ button {
 
 /* Query workspace */
 
-.agent-workspace {
-  margin-top: 34px;
+.query-workspace {
+  margin-top: 30px;
   padding-top: 24px;
   border-top: 1px solid #1e293b;
-}
-
-.agent-provider-label {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #94a3b8;
-  font-size: 11px;
-}
-
-.agent-provider-label select {
-  min-width: 130px;
-  padding: 8px 10px;
-  border: 1px solid #475569;
-  border-radius: 6px;
-  background: #0f172a;
-  color: #e2e8f0;
-  font: inherit;
-}
-
-.agent-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 140px;
-  align-items: end;
-  gap: 12px;
-  margin-top: 18px;
-}
-
-.agent-form textarea {
-  width: 100%;
-  min-height: 84px;
-  resize: vertical;
-  padding: 13px 14px;
-  border: 1px solid #334155;
-  border-radius: 8px;
-  outline: none;
-  background: #0f172a;
-  color: #e2e8f0;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.agent-form textarea:focus,
-.agent-provider-label select:focus {
-  border-color: #38bdf8;
-}
-
-.agent-form textarea::placeholder {
-  color: #64748b;
-}
-
-.agent-form .run-button {
-  min-height: 42px;
-  background: #0e7490;
-}
-
-.agent-form .run-button:hover:not(:disabled) {
-  background: #0891b2;
-}
-
-.agent-error {
-  margin-top: 14px;
-}
-
-.agent-answer {
-  margin-top: 16px;
-  padding: 16px 0 0;
-  border-top: 1px solid #334155;
-  color: #dbeafe;
-  font-size: 13px;
-  line-height: 1.7;
-  white-space: pre-wrap;
-}
-
-.agent-answer p {
-  margin: 0 0 12px;
-}
-
-.agent-answer details {
-  color: #94a3b8;
-  font-size: 11px;
-}
-
-.agent-answer summary {
-  width: fit-content;
-  cursor: pointer;
-}
-
-.agent-answer pre {
-  overflow: auto;
-  padding: 12px;
-  border-left: 2px solid #0e7490;
-  background: #0f172a;
-  color: #a5f3fc;
-  font-family: "JetBrains Mono", "Fira Code", monospace;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-.query-workspace {
-  margin-top: 34px;
 }
 
 .query-language {
@@ -942,14 +841,6 @@ button {
   .editor-footer {
     align-items: flex-start;
     flex-direction: column;
-  }
-
-  .agent-form {
-    grid-template-columns: 1fr;
-  }
-
-  .agent-form .run-button {
-    width: 100%;
   }
 
   .run-button {

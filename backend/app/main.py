@@ -58,12 +58,6 @@ class CypherRequest(BaseModel):
     dataset: str | None = None
 
 
-class AgentQuestion(BaseModel):
-    question: str = Field(min_length=1, max_length=2000)
-    provider: str
-    dataset: str | None = None
-
-
 class CreateGraphRequest(BaseModel):
     name: str = Field(default="New graph", min_length=1, max_length=80)
     mode: Literal["cypher", "prompt"] = "prompt"
@@ -363,42 +357,6 @@ def delete_graph(dataset_id: str):
 
         catalog = get_datasets()
         return {"deleted": dataset_id, **catalog}
-
-
-@app.get("/api/agent/providers")
-def get_agent_providers():
-    providers = [
-        provider
-        for provider, key_name in (
-            ("openai", "OPENAI_API_KEY"),
-            ("anthropic", "ANTHROPIC_API_KEY"),
-            ("google", "GOOGLE_API_KEY"),
-        )
-        if os.getenv(key_name, "").strip()
-    ]
-
-    return {
-        "providers": providers,
-        "default": providers[0] if providers else None,
-    }
-
-
-@app.post("/api/agent/ask")
-def ask_agent(request: AgentQuestion):
-    try:
-        store = get_dataset_store(request.dataset)
-        result = store.ask_agent(
-            question=request.question.strip(),
-            provider=request.provider,
-        )
-
-        return {"success": True, **result}
-
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
-
-    except RuntimeError as error:
-        raise HTTPException(status_code=502, detail=str(error)) from error
 
 
 @app.get("/api/health")

@@ -145,21 +145,21 @@ cd repograph
 
 ### Configure environment variables
 
-The root `.env.example` file is a template for optional AI providers. Copy it to `.env` in the repository root:
+The root `.env.example` file documents optional Relate connection settings. Copy it to `.env` in the repository root if you need to override the local defaults:
 
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env` and add a key only for a provider you want to use with **Ask the graph**:
+Available settings:
 
 ```dotenv
-OPENAI_API_KEY=
-ANTHROPIC_API_KEY=
-GOOGLE_API_KEY=
+RELATE_HTTP_URL=http://127.0.0.1:7474
+RELATE_DATABASE=neo4j
+RELATE_HTTP_TIMEOUT=30
 ```
 
-These keys are optional. Creating a graph from a description or from Cypher uses the local description compiler and Relate; it does not require an AI key. AI keys are used by the separate **Ask the graph** feature. Keep `.env` private and do not commit it. Restart RepoGraph after changing provider keys.
+These settings are optional when using the default local Relate configuration. Keep `.env` private and do not commit it. Restart RepoGraph after changing connection settings.
 
 ### Start RepoGraph
 
@@ -298,7 +298,7 @@ The `max_rows` parameter controls the number of rows returned by the application
 
 Select **Create graph** beside the dataset picker. Enter a graph name, then choose a creation mode:
 
-- **Describe:** Write what entities and relationships the graph should contain. This mode builds Cypher locally and does not require an AI provider.
+- **Describe:** Write what entities and relationships the graph should contain. This mode builds Cypher locally.
 - **Cypher:** Enter a single Cypher `CREATE` statement directly.
 
 For example, this description creates three named people and connects each pair with both relationship types:
