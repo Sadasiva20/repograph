@@ -175,6 +175,18 @@ Start the application:
 ./run.sh
 ```
 
+On Windows, run the PowerShell launcher from the repository root:
+
+```powershell
+.\run.ps1
+```
+
+If PowerShell's execution policy blocks the script, run it for the current process with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\run.ps1
+```
+
 The startup script checks the required dependencies, creates the root Python virtual environment if necessary, installs backend dependencies, checks frontend dependencies, and starts Relate, FastAPI, and the Vite development server.
 
 ### Application URLs
